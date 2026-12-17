@@ -9,7 +9,6 @@ pipeline {
     environment {
         DOCKER_IMAGE = 'rajesh1907/second-ia'
         DOCKER_TAG   = "${env.BUILD_NUMBER}"
-        SONAR_SERVER = 'SonarQube-Server'
     }
 
     stages {
@@ -27,8 +26,8 @@ pipeline {
 
         stage('SonarQube Analysis') {
             steps {
-                withSonarQubeEnv("${SONAR_SERVER}") {
-                    bat 'mvn sonar:sonar -Dsonar.token=%SONAR_AUTH_TOKEN%'
+                withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
+                    bat 'mvn sonar:sonar -Dsonar.host.url=http://localhost:9000 -Dsonar.login=%SONAR_TOKEN%'
                 }
             }
         }
