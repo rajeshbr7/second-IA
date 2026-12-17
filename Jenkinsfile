@@ -2,27 +2,25 @@ pipeline {
     agent any
 
     tools {
-        // Must match the exact Maven & JDK names in Jenkins -> Manage Jenkins -> Tools
         jdk 'JDK 25'
-        maven 'Maven-3'
+        maven 'Maven-3.10'
     }
 
     environment {
-        DOCKER_IMAGE = 'yourdockerusername/second-ia'
+        DOCKER_IMAGE = 'rajesh1907/second-ia'
         DOCKER_TAG   = "${env.BUILD_NUMBER}"
-        SONAR_SERVER = 'SonarQube-Server' // Must match Manage Jenkins -> System -> SonarQube servers
+        SONAR_SERVER = 'SonarQube-Server'
     }
 
     stages {
         stage('Checkout') {
             steps {
-                git branch: 'main', url: 'https://github.com'
+                git branch: 'main', url: 'https://github.com/rajeshbr7/second-IA.git'
             }
         }
 
         stage('Build & Test') {
             steps {
-                // Uses 'bat' for Windows Jenkins agents
                 bat 'mvn clean package'
             }
         }
@@ -43,8 +41,7 @@ pipeline {
 
         stage('Push to Docker Hub') {
             steps {
-                // 'dockerhub-credentials' must be a Username/Password credential in Jenkins
-                withCredentials([usernamePassword(credentialsId: 'dockerhub-credentials1', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-credentials', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
                     bat 'docker login -u %DOCKER_USER% -p %DOCKER_PASS%'
                     bat "docker push ${DOCKER_IMAGE}:${DOCKER_TAG}"
                     bat "docker push ${DOCKER_IMAGE}:latest"
@@ -55,7 +52,6 @@ pipeline {
 
     post {
         always {
-            // Clean up local Docker images on Windows
             bat "docker rmi ${DOCKER_IMAGE}:${DOCKER_TAG} ${DOCKER_IMAGE}:latest 2>nul || exit /b 0"
         }
     }
