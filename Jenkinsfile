@@ -7,7 +7,7 @@ pipeline {
     }
 
     environment {
-        DOCKER_IMAGE = 'rajesh1907/second-ia'
+        DOCKER_IMAGE = 'rajesh1907/second-ia1'
         IMAGE_TAG    = 'latest'
     }
 
