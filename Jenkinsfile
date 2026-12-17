@@ -2,7 +2,8 @@ pipeline {
     agent any
 
     tools {
-        // Must match the Maven installation name in Jenkins -> Manage Jenkins -> Tools
+        // Must match the exact Maven & JDK names in Jenkins -> Manage Jenkins -> Tools
+        jdk 'JDK 25'
         maven 'Maven-3'
     }
 
@@ -21,24 +22,22 @@ pipeline {
 
         stage('Build & Test') {
             steps {
-                // Compiles code, runs JUnit tests, generates JaCoCo report, and creates target/second-IA.jar
-                sh 'mvn clean package'
+                // Uses 'bat' for Windows Jenkins agents
+                bat 'mvn clean package'
             }
         }
 
         stage('SonarQube Analysis') {
             steps {
                 withSonarQubeEnv("${SONAR_SERVER}") {
-                    sh 'mvn sonar:sonar'
+                    bat 'mvn sonar:sonar'
                 }
             }
         }
 
         stage('Build Docker Image') {
             steps {
-                script {
-                    sh "docker build -t ${DOCKER_IMAGE}:${DOCKER_TAG} -t ${DOCKER_IMAGE}:latest ."
-                }
+                bat "docker build -t ${DOCKER_IMAGE}:${DOCKER_TAG} -t ${DOCKER_IMAGE}:latest ."
             }
         }
 
@@ -46,9 +45,9 @@ pipeline {
             steps {
                 // 'dockerhub-credentials' must be a Username/Password credential in Jenkins
                 withCredentials([usernamePassword(credentialsId: 'dockerhub-credentials', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
-                    sh 'echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin'
-                    sh "docker push ${DOCKER_IMAGE}:${DOCKER_TAG}"
-                    sh "docker push ${DOCKER_IMAGE}:latest"
+                    bat 'docker login -u %DOCKER_USER% -p %DOCKER_PASS%'
+                    bat "docker push ${DOCKER_IMAGE}:${DOCKER_TAG}"
+                    bat "docker push ${DOCKER_IMAGE}:latest"
                 }
             }
         }
@@ -56,8 +55,8 @@ pipeline {
 
     post {
         always {
-            // Clean up local Docker images to save disk space on the Jenkins agent
-            sh "docker rmi ${DOCKER_IMAGE}:${DOCKER_TAG} ${DOCKER_IMAGE}:latest || true"
+            // Clean up local Docker images on Windows
+            bat "docker rmi ${DOCKER_IMAGE}:${DOCKER_TAG} ${DOCKER_IMAGE}:latest 2>nul || exit /b 0"
         }
     }
 }
