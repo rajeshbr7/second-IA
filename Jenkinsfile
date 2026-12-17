@@ -8,7 +8,7 @@ pipeline {
 
     environment {
         DOCKER_IMAGE = 'rajesh1907/second-ia'
-        DOCKER_TAG   = "${env.BUILD_NUMBER}"
+        IMAGE_TAG    = 'latest'
     }
 
     stages {
@@ -20,30 +20,42 @@ pipeline {
 
         stage('Build & Test') {
             steps {
-                bat 'mvn clean package'
+                bat 'mvn -B clean verify'
+            }
+            post {
+                always {
+                    junit '**/target/surefire-reports/*.xml'
+                }
             }
         }
 
         stage('SonarQube Analysis') {
             steps {
                 withCredentials([string(credentialsId: 'sonar-global-token', variable: 'SONAR_TOKEN')]) {
-                    bat 'mvn sonar:sonar -Dsonar.host.url=http://localhost:9000 -Dsonar.login=%SONAR_TOKEN%'
+                    bat 'mvn -B sonar:sonar -Dsonar.host.url=http://localhost:9000 -Dsonar.login=%SONAR_TOKEN%'
                 }
             }
         }
 
-        stage('Build Docker Image') {
+        stage('Docker Hub Build and Push') {
             steps {
-                bat "docker build -t ${DOCKER_IMAGE}:${DOCKER_TAG} -t ${DOCKER_IMAGE}:latest ."
-            }
-        }
-
-        stage('Push to Docker Hub') {
-            steps {
-                withCredentials([usernamePassword(credentialsId: 'dockerhub-credentials', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
-                    bat 'docker login -u %DOCKER_USER% -p %DOCKER_PASS%'
-                    bat "docker push ${DOCKER_IMAGE}:${DOCKER_TAG}"
-                    bat "docker push ${DOCKER_IMAGE}:latest"
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-credentials',
+                    usernameVariable: 'DOCKER_USER',
+                    passwordVariable: 'DOCKER_TOKEN'
+                )]) {
+                    bat '''
+                        @echo off
+                        docker build -t %DOCKER_IMAGE%:%IMAGE_TAG% -t %DOCKER_IMAGE%:%BUILD_NUMBER% .
+                        if errorlevel 1 exit /b 1
+                        echo %DOCKER_TOKEN%| docker login -u %DOCKER_USER% --password-stdin
+                        if errorlevel 1 exit /b 1
+                        docker push %DOCKER_IMAGE%:%IMAGE_TAG%
+                        if errorlevel 1 exit /b 1
+                        docker push %DOCKER_IMAGE%:%BUILD_NUMBER%
+                        if errorlevel 1 exit /b 1
+                        docker logout
+                    '''
                 }
             }
         }
@@ -51,7 +63,13 @@ pipeline {
 
     post {
         always {
-            bat "docker rmi ${DOCKER_IMAGE}:${DOCKER_TAG} ${DOCKER_IMAGE}:latest 2>nul || exit /b 0"
+            bat "docker rmi %DOCKER_IMAGE%:%IMAGE_TAG% %DOCKER_IMAGE%:%BUILD_NUMBER% 2>nul || exit /b 0"
+        }
+        success {
+            echo 'Build, SonarQube analysis, and Docker image push completed successfully.'
+        }
+        failure {
+            echo 'Pipeline failed. Check the Console Output.'
         }
     }
 }
