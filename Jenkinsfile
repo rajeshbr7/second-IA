@@ -40,7 +40,7 @@ pipeline {
         stage('Docker Hub Build and Push') {
             steps {
                 withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-credentials',
+                    credentialsId: 'dockerhub-rw',
                     usernameVariable: 'DOCKER_USER',
                     passwordVariable: 'DOCKER_TOKEN'
                 )]) {
@@ -48,13 +48,13 @@ pipeline {
                         @echo off
                         docker build -t %DOCKER_IMAGE%:%IMAGE_TAG% -t %DOCKER_IMAGE%:%BUILD_NUMBER% .
                         if errorlevel 1 exit /b 1
-                        echo %DOCKER_TOKEN%| docker login -u %DOCKER_USER% --password-stdin
+                        echo %DOCKER_TOKEN%| docker --config "%WORKSPACE%\\.docker" login -u %DOCKER_USER% --password-stdin
                         if errorlevel 1 exit /b 1
-                        docker push %DOCKER_IMAGE%:%IMAGE_TAG%
+                        docker --config "%WORKSPACE%\\.docker" push %DOCKER_IMAGE%:%IMAGE_TAG%
                         if errorlevel 1 exit /b 1
-                        docker push %DOCKER_IMAGE%:%BUILD_NUMBER%
+                        docker --config "%WORKSPACE%\\.docker" push %DOCKER_IMAGE%:%BUILD_NUMBER%
                         if errorlevel 1 exit /b 1
-                        docker logout
+                        docker --config "%WORKSPACE%\\.docker" logout
                     '''
                 }
             }
